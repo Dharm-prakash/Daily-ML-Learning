@@ -1,0 +1,119 @@
+# Install in .github/workflows/daily-ml.yml on your own personal GitHub repo.
+# The owner is the author. GitHub Actions is the automated committer.
+name: Daily ML revision
+'on':
+  schedule:
+    - cron: '47 2 * * *'  # 08:17 India time, daily
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-ml-revision
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event.repository.owner.type == 'User' &&
+      !github.event.repository.fork &&
+      github.ref_name == github.event.repository.default_branch &&
+      (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: Asia/Kolkata
+      GIT_AUTHOR_NAME: ${{ github.repository_owner }}
+      GIT_AUTHOR_EMAIL: ${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com
+      GIT_COMMITTER_NAME: 'github-actions[bot]'
+      GIT_COMMITTER_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com'
+    steps:
+      - uses: actions/checkout@v6
+      - name: Add today's practice question and worked answer
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DAY="$(date +%F)"
+          file="ml-revision/${DAY:0:7}.md"
+          python3 -I - "$file" <<'PY'
+          from datetime import date
+          from math import exp, log, sqrt
+          from pathlib import Path
+          from random import Random
+          import os, sys
+
+          today = date.fromisoformat(os.environ["DAY"])
+          path = Path(sys.argv[1])
+          if path.parent.is_symlink() or path.is_symlink():
+              sys.exit("Refusing to write through a symlink.")
+          path.parent.mkdir(exist_ok=True)
+          header = f"# ML interview practice · {path.stem}\n\nAutomatically generated daily exercises. Try each question before opening its answer.\n"
+          old = path.read_text(encoding="utf-8") if path.exists() else header
+          if not old.startswith(header):
+              sys.exit("This file already contains unrelated content. Choose another folder.")
+          if f"## {today} · " in old:
+              print("Already published today.")
+              sys.exit(0)
+
+          rng = Random(today.isoformat())
+          pick = rng.randint
+          tp, fp, fn = pick(30, 95), pick(2, 24), pick(3, 30)
+          n, d, h = pick(6, 40), rng.choice([16, 64, 256]), rng.choice([2, 4, 8])
+          score = pick(3, 23)
+          p, r = pick(10, 94)/100, pick(2, 8)
+          a, b, c = pick(1, 4), pick(5, 9), pick(10, 14)
+          w, g, lr = pick(5, 30)/10, pick(-8, -1), pick(1, 9)/100
+          q = pick(2, 8)/10
+          cards = [
+              ("Precision and recall",
+               f"A classifier has TP = {tp}, FP = {fp}, FN = {fn}. What are precision and recall?",
+               f"Precision = {tp}/{tp+fp} = **{tp/(tp+fp):.2%}**. Recall = {tp}/{tp+fn} = **{tp/(tp+fn):.2%}**.",
+               "Precision mein predicted positives dekho. Recall mein actual positives dekho."),
+              ("Scaled dot-product attention",
+               f"One query has two allowed keys. The raw dot products are {score} and 0. With d_k = {d}, what weight goes to the first key?",
+               f"Scaled scores are {score/sqrt(d):.4f} and 0. Softmax gives 1 / (1 + exp(−{score}/√{d})) = **{1/(1+exp(-score/sqrt(d))):.4f}**.",
+               "Pehle score ko √d_k se divide karo, phir dono scores par softmax lagao."),
+              ("Gradient descent",
+               f"For w = {w}, gradient = {g}, learning rate = {lr}, what is the next weight?",
+               f"w_new = w − lr × gradient = {w} − {lr} × ({g}) = **{w-lr*g:.3f}**.",
+               "Gradient negative hai, isliye is step mein weight badhega."),
+              ("Gini impurity",
+               f"A decision tree node has {q:.0%} positive labels and {1-q:.0%} negative labels. Find the Gini impurity.",
+               f"1 − ({q:.1f}² + {1-q:.1f}²) = **{2*q*(1-q):.2f}**.",
+               "Binary case mein dono classes barabar hon toh impurity sabse zyada hoti hai."),
+              ("Causal masking",
+               f"With {n} tokens and {h} heads, how many query-key pairs are allowed across all heads in one causal layer, including self?",
+               f"Each head allows 1 + … + {n} = {n*(n+1)//2} pairs. Total = **{h*n*(n+1)//2}**.",
+               "Har token apne aap ko aur apne pehle ke tokens ko dekh sakta hai."),
+              ("Binary log loss",
+               f"The true label is 1. The model gives class 1 probability {p:.2f}. Compute log loss using natural logs.",
+               f"−ln({p:.2f}) = **{-log(p):.4f}**.",
+               "Sahi class ko jitni kam probability milegi, penalty utni zyada hogi."),
+              ("Dense layer",
+               f"A dense layer maps {d} inputs to {n} outputs with one bias per output. How many trainable parameters?",
+               f"{d} × {n} weights + {n} biases = **{(d+1)*n:,}**.",
+               "Har output ke liye saare input weights aur ek bias count karo."),
+              ("RMSE",
+               f"Three prediction errors are −{a}, {b} and −{c}. Calculate RMSE.",
+               f"√[({a}² + {b}² + {c}²) / 3] = **{sqrt((a*a+b*b+c*c)/3):.3f}**.",
+               "Square karne se positive aur negative errors cancel nahi hote."),
+              ("Independent trials",
+               f"Each of {r} independent trials succeeds with probability {p:.2f}. What is the chance of at least one success?",
+               f"1 − (1 − {p:.2f})^{r} = **{1-(1-p)**r:.5%}**.",
+               "Ek bhi success na milne ki probability ko 1 se ghata do."),
+              ("F1 score",
+               f"With TP = {tp}, FP = {fp}, FN = {fn}, calculate the positive-class F1 score.",
+               f"2TP / (2TP + FP + FN) = {2*tp}/{2*tp+fp+fn} = **{2*tp/(2*tp+fp+fn):.4f}**.",
+               "F1 precision aur recall ka harmonic mean hai. Dono mein se ek kam ho toh F1 bhi girta hai.")
+          ]
+          topic, question, answer, hint = cards[today.toordinal() % len(cards)]
+          entry = (f"\n## {today} · {topic}\n\n{question}\n\n"
+                   f"<details>\n<summary>Show answer</summary>\n\n{answer}\n\n"
+                   f"**Samjho** — {hint}\n\n</details>\n")
+          path.write_text(old + entry, encoding="utf-8")
+          PY
+          git add -- "$file"
+          if git diff --cached --quiet -- "$file"; then exit 0; fi
+          git commit -m "Automated ML practice for $DAY" -- "$file"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
