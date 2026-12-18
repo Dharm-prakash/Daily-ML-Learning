@@ -30,7 +30,7 @@ jobs:
       GIT_COMMITTER_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com'
     steps:
       - uses: actions/checkout@v6
-      - name: Add today's practice question and worked answer
+      - name: Add five interview questions and worked answers
         shell: bash
         run: |
           set -euo pipefail
@@ -38,9 +38,7 @@ jobs:
           file="ml-revision/${DAY:0:7}.md"
           python3 -I - "$file" <<'PY'
           from datetime import date
-          from math import exp, log, sqrt
           from pathlib import Path
-          from random import Random
           import os, sys
 
           today = date.fromisoformat(os.environ["DAY"])
@@ -56,64 +54,208 @@ jobs:
               print("Already published today.")
               sys.exit(0)
 
-          rng = Random(today.isoformat())
-          pick = rng.randint
-          tp, fp, fn = pick(30, 95), pick(2, 24), pick(3, 30)
-          n, d, h = pick(6, 40), rng.choice([16, 64, 256]), rng.choice([2, 4, 8])
-          score = pick(3, 23)
-          p, r = pick(10, 94)/100, pick(2, 8)
-          a, b, c = pick(1, 4), pick(5, 9), pick(10, 14)
-          w, g, lr = pick(5, 30)/10, pick(-8, -1), pick(1, 9)/100
-          q = pick(2, 8)/10
-          cards = [
-              ("Precision and recall",
-               f"A classifier has TP = {tp}, FP = {fp}, FN = {fn}. What are precision and recall?",
-               f"Precision = {tp}/{tp+fp} = **{tp/(tp+fp):.2%}**. Recall = {tp}/{tp+fn} = **{tp/(tp+fn):.2%}**.",
-               "Precision mein predicted positives dekho. Recall mein actual positives dekho."),
-              ("Scaled dot-product attention",
-               f"One query has two allowed keys. The raw dot products are {score} and 0. With d_k = {d}, what weight goes to the first key?",
-               f"Scaled scores are {score/sqrt(d):.4f} and 0. Softmax gives 1 / (1 + exp(−{score}/√{d})) = **{1/(1+exp(-score/sqrt(d))):.4f}**.",
-               "Pehle score ko √d_k se divide karo, phir dono scores par softmax lagao."),
-              ("Gradient descent",
-               f"For w = {w}, gradient = {g}, learning rate = {lr}, what is the next weight?",
-               f"w_new = w − lr × gradient = {w} − {lr} × ({g}) = **{w-lr*g:.3f}**.",
-               "Gradient negative hai, isliye is step mein weight badhega."),
-              ("Gini impurity",
-               f"A decision tree node has {q:.0%} positive labels and {1-q:.0%} negative labels. Find the Gini impurity.",
-               f"1 − ({q:.1f}² + {1-q:.1f}²) = **{2*q*(1-q):.2f}**.",
-               "Binary case mein dono classes barabar hon toh impurity sabse zyada hoti hai."),
-              ("Causal masking",
-               f"With {n} tokens and {h} heads, how many query-key pairs are allowed across all heads in one causal layer, including self?",
-               f"Each head allows 1 + … + {n} = {n*(n+1)//2} pairs. Total = **{h*n*(n+1)//2}**.",
-               "Har token apne aap ko aur apne pehle ke tokens ko dekh sakta hai."),
-              ("Binary log loss",
-               f"The true label is 1. The model gives class 1 probability {p:.2f}. Compute log loss using natural logs.",
-               f"−ln({p:.2f}) = **{-log(p):.4f}**.",
-               "Sahi class ko jitni kam probability milegi, penalty utni zyada hogi."),
-              ("Dense layer",
-               f"A dense layer maps {d} inputs to {n} outputs with one bias per output. How many trainable parameters?",
-               f"{d} × {n} weights + {n} biases = **{(d+1)*n:,}**.",
-               "Har output ke liye saare input weights aur ek bias count karo."),
-              ("RMSE",
-               f"Three prediction errors are −{a}, {b} and −{c}. Calculate RMSE.",
-               f"√[({a}² + {b}² + {c}²) / 3] = **{sqrt((a*a+b*b+c*c)/3):.3f}**.",
-               "Square karne se positive aur negative errors cancel nahi hote."),
-              ("Independent trials",
-               f"Each of {r} independent trials succeeds with probability {p:.2f}. What is the chance of at least one success?",
-               f"1 − (1 − {p:.2f})^{r} = **{1-(1-p)**r:.5%}**.",
-               "Ek bhi success na milne ki probability ko 1 se ghata do."),
-              ("F1 score",
-               f"With TP = {tp}, FP = {fp}, FN = {fn}, calculate the positive-class F1 score.",
-               f"2TP / (2TP + FP + FN) = {2*tp}/{2*tp+fp+fn} = **{2*tp/(2*tp+fp+fn):.4f}**.",
-               "F1 precision aur recall ka harmonic mean hai. Dono mein se ek kam ho toh F1 bhi girta hai.")
-          ]
-          topic, question, answer, hint = cards[today.toordinal() % len(cards)]
-          entry = (f"\n## {today} · {topic}\n\n{question}\n\n"
-                   f"<details>\n<summary>Show answer</summary>\n\n{answer}\n\n"
-                   f"**Samjho** — {hint}\n\n</details>\n")
+          # Each @ section is a weekday, starting with Monday.
+          # Each # section is one set of five question|answer pairs.
+          bank = r"""
+          @Python
+          #Lists and references
+          What does `[2, 4, 6, 8][1:3]` return?|**[4, 6]**. Start index included hai aur stop index exclude hota hai.
+          What does `[1, 2].append(3)` return?|**None**. List change hoti hai, par method updated list return nahi karta.
+          If `a = [1, 2]`, `b = a` and `b[0] = 9`, what is `a`?|**[9, 2]**. Dono names ek hi list ko refer karte hain.
+          How can you copy a flat list of integers before sorting it?|Use `b = a.copy()` and then `b.sort()`. Original order safe rahega.
+          Why can `rows = [[0]*3]*2` cause a bug?|`rows[0][0] = 1` changes both rows. Independent rows ke liye `[[0]*3 for _ in range(2)]` use karo.
+          #Dictionaries and sets
+          What is `len(set([2, 2, 4, 5, 5]))`?|**3**. Set mein har distinct value ek baar rehti hai.
+          Which structure is useful for repeated membership checks on IDs?|A **set** gives average O(1) lookup. IDs hashable hone chahiye.
+          What does `d.get("count", 0)` return when the key is absent?|**0**. Isse dictionary mein key automatically add nahi hoti.
+          How do you count each word in a list named `words`?|`from collections import Counter`, then `Counter(words)`. Har word ki frequency milegi.
+          How do you remove repeated strings while preserving first occurrence order?|`list(dict.fromkeys(words))`. Dictionary insertion order maintain karti hai.
+          #Functions and iterators
+          What is the result of `[x*x for x in range(5) if x % 2 == 0]`?|**[0, 4, 16]**. Pehle even values filter hoti hain, phir square nikalta hai.
+          How do you pair each item with its position starting at 1?|Use `enumerate(items, start=1)`. Alag counter ki zarurat nahi hai.
+          What happens when `zip([1, 2], ["a"])` is converted to a list?|**[(1, 'a')]**. Default zip shortest iterable par rukta hai.
+          Why use a generator for a large log file?|It yields records on demand. Saari lines ek saath memory mein rakhne ki zarurat nahi hoti.
+          Why is `def add(x, items=[])` risky if the function appends to items?|Default list calls ke beech share hoti hai. Use `items=None` and create a fresh list when `items is None`.
+          #pandas essentials
+          How do you count missing entries per column?|`df.isna().sum()`. True ko 1 maan kar column-wise count milta hai.
+          How do you keep rows with score at least 80?|`df.loc[df["score"] >= 80]`. Boolean mask matching rows select karta hai.
+          How do you get mean scores by team?|`df.groupby("team")["score"].mean()`. Har team ke non-missing scores ka average milega.
+          How does `df.iloc[0]` differ from `df.loc[0]`?|iloc first position select karta hai. loc label 0 dhoondhta hai, jo missing bhi ho sakta hai.
+          How can you catch duplicate keys on the right in a many-to-one merge?|Use `left.merge(right, on="id", validate="many_to_one")`. Duplicate right keys par error milta hai.
+          @SQL
+          #Filtering orders · orders(id, customer_id, amount, status)
+          Write a query for paid orders.|`SELECT * FROM orders WHERE status = 'paid'`. WHERE individual rows filter karta hai.
+          How do you find missing amounts?|`SELECT * FROM orders WHERE amount IS NULL`. NULL ko equality se test nahi karte.
+          How do you get the three largest known amounts with stable tie-breaking?|`SELECT id, amount FROM orders WHERE amount IS NOT NULL ORDER BY amount DESC, id LIMIT 3`. Unique id ties resolve karti hai.
+          Count customers with at least one paid order.|`SELECT COUNT(DISTINCT customer_id) FROM orders WHERE status = 'paid'`. Repeat buyers ek baar count honge.
+          Show customers with paid totals above 1000.|`SELECT customer_id, SUM(amount) FROM orders WHERE status = 'paid' GROUP BY customer_id HAVING SUM(amount) > 1000`. HAVING groups filter karta hai.
+          #Joins · customers(id) and orders(id, customer_id, amount)
+          Which join keeps all customers, including those with no orders?|**LEFT JOIN** from customers. Unmatched rows mein order columns NULL honge.
+          Find customers with no orders.|`SELECT c.id FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)`. Kisi bhi match par customer exclude hoga.
+          Count orders for every customer, including zeros.|`SELECT c.id, COUNT(o.id) FROM customers c LEFT JOIN orders o ON c.id=o.customer_id GROUP BY c.id`. Non-null order IDs count karo.
+          Why can a filter on order amount in WHERE remove customers with no matches?|For unmatched rows, `o.amount > 100` is unknown. Sab customers rakhne hain toh filter ON mein lagao.
+          One customer has 3 orders and 2 addresses. How many rows result from joining both child tables just on customer ID?|**6 rows**. Har order dono addresses se match karega. Totals ke liye pehle child tables aggregate karo.
+          #Window functions · sales(id, team, amount, sold_at)
+          How do you keep each sale alongside its team total?|Use `SUM(amount) OVER (PARTITION BY team)`. Har sale ki row retain hoti hai.
+          Which ranks does RANK give to amounts 90, 90, 80 in descending order?|**1, 1, 3**. Tie ke baad ek rank skip hoti hai.
+          What would DENSE_RANK give for the same amounts?|**1, 1, 2**. Distinct levels ke beech gap nahi aata.
+          How do you number sales from newest to oldest within each team?|Use `ROW_NUMBER() OVER (PARTITION BY team ORDER BY sold_at DESC, id DESC)`. Unique id se order deterministic hai.
+          How would you compute a running total across all sales?|Use `SUM(amount) OVER (ORDER BY sold_at, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`. Current row tak ki sales add hoti hain.
+          #Data quality · events(id, user_id, event_time)
+          Find user IDs occurring more than once.|`SELECT user_id, COUNT(*) FROM events WHERE user_id IS NOT NULL GROUP BY user_id HAVING COUNT(*) > 1`. Multiple events valid bhi ho sakte hain.
+          If 3 of 20 rows have NULL user IDs, what is COUNT(user_id)?|**17**. COUNT(*) saari 20 rows count karega.
+          How do you find the earliest recorded time per known user?|`SELECT user_id, MIN(event_time) FROM events WHERE user_id IS NOT NULL GROUP BY user_id`. MIN earliest known timestamp leta hai.
+          How do you filter December 2026 without losing late events on the 31st?|Use `event_time >= '2026-12-01' AND event_time < '2027-01-01'` in the intended time zone. Upper bound exclusive hai.
+          How can you return the latest known event per user?|Use `WITH t AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_time DESC, id DESC) AS rn FROM events WHERE event_time IS NOT NULL AND user_id IS NOT NULL) SELECT * FROM t WHERE rn=1`. Har group ki first row lo.
+          @Statistics & Probability
+          #Location and spread
+          Find the mean of 2, 4 and 9.|**5**. Total 15 ko 3 observations se divide karo.
+          What is the median of 1, 3, 5 and 31?|**4**. Beech ki do values ka average lo.
+          Find the population variance of 2, 4 and 6.|**8/3**. Mean 4 se squared deviations 4, 0, 4 hain. Population mein 3 se divide karo.
+          If variance is 25 kg², what is the standard deviation?|**5 kg**. Square root se original unit wapas aati hai.
+          Scores 70 and 90 have weights 30% and 70%. Find the weighted mean.|**84**. 0.3 × 70 + 0.7 × 90. Higher weight ka impact zyada hai.
+          #Probability
+          For a fair die, what is P(even or greater than 4)?|**4/6**. Outcomes 2, 4, 5, 6 hain. 6 ko do baar count mat karo.
+          Can two mutually exclusive events with positive probabilities be independent?|**No**. Intersection zero hai aur probabilities ka product positive hai.
+          If P(A and B) = 0.12 and P(B) = 0.3, find P(A given B).|**0.4**. B ke andar A ka share 0.12/0.3 hai.
+          What is the chance of at least one head in three independent fair tosses?|**7/8**. Sirf all tails ko 1 se subtract karo.
+          Among 100 flagged emails, 80 are spam. Among 200 spam emails, 80 are flagged. What are the two conditional rates?|**P(spam given flag) = 80%** and **P(flag given spam) = 40%**. Condition badalne par denominator badalta hai.
+          #Choosing a distribution
+          Which distribution models one success or failure?|**Bernoulli**. Ek trial ka outcome 0 ya 1 hota hai.
+          Which distribution counts successes in 20 independent trials with the same success probability?|**Binomial**. Fixed trials mein successes count karte hain.
+          Which distribution counts draws until the first success in independent trials with fixed p?|**Geometric**. Trial count random hai aur target first success hai.
+          Which distribution counts red balls in 5 draws without replacement from 20 red and 30 blue balls?|**Hypergeometric**. Har draw ke baad composition change hota hai.
+          In a homogeneous Poisson process with 6 calls per hour, what is the mean waiting time to the next call?|**10 minutes**. Exponential waiting time ka mean 1/6 hour hai.
+          #Inference
+          For independent observations with SD 12 and n = 36, what is the standard error of the sample mean?|**2**. Same population se independent sampling mein SE = 12/√36.
+          What happens to standard error if the sample size quadruples under the same assumptions?|**It halves**. SE square root of n ke inverse ke proportional hai.
+          What does a p-value measure?|Under the null model, the probability of a result at least as extreme as observed. Yeh null hypothesis ke true hone ki probability nahi hai.
+          What is a Type I error?|**Rejecting a true null hypothesis**. Yaani false alarm.
+          What does 95% confidence mean in repeated sampling?|Under the model assumptions, about 95% of intervals from repeated samples contain the fixed parameter. Coverage interval banane ki method ki property hai.
+          @Machine Learning
+          #Classification metrics
+          A classifier misses all 5 positives among 100 cases and predicts every case negative. What is its accuracy?|**95%**. Majority class ki wajah se accuracy high hai, positive recall zero hai.
+          With TP = 30 and FP = 10, find precision.|**75%**. Predicted positives mein 30/40 correct hain.
+          With TP = 30 and FN = 20, find recall.|**60%**. Actual positives mein 30/50 detect hue.
+          What is F1 for TP = 30, FP = 10, FN = 20?|**0.667** approximately. Formula 2TP / (2TP + FP + FN) se 60/90 milta hai.
+          On the same scores, can lowering a binary decision threshold reduce recall?|**No** for the usual score ≥ threshold rule. Pehle ke positive predictions positive hi rehte hain. False positives badh sakte hain.
+          #Validation and leakage
+          When should you fit an imputer in cross-validation?|**Inside each training fold**. Validation data ko training fold ke learned values se transform karo.
+          Why can feature selection before splitting inflate performance?|Labels from the holdout influence the chosen features. Selection ko training pipeline ke andar rakho.
+          Where should SMOTE happen?|**Only on training folds**. Validation set ko original class distribution par evaluate karo.
+          How should you split repeated records from the same person to evaluate on new people?|Use a **group split by person ID**. Same person dono sides par nahi aana chahiye.
+          How do you evaluate once hyperparameters are selected?|Refit on development data, then score on an untouched test set. Test result dekh kar tuning karoge toh estimate biased ho sakta hai.
+          #Generalization
+          What might high training and validation errors indicate?|**Underfitting** is one possibility. Pehle baseline, data quality aur label noise bhi check karo.
+          Training accuracy is 99% and validation accuracy is 72%. What should you investigate?|Check **overfitting** and distribution differences. Learning curves aur split quality dekho.
+          What does L2 regularization penalize?|The sum of squared weights. Large coefficients par penalty zyada hoti hai.
+          Why might L1 be useful with many irrelevant features?|It can set some coefficients exactly to zero. Isse sparse model mil sakta hai.
+          Why scale inputs for a distance-based model such as k-NN?|Large numerical ranges can dominate distances. Scaler sirf training data par fit karo.
+          #Trees and ensembles
+          What is Gini impurity for a pure binary node?|**0**. Saare labels ek class ke hain.
+          Calculate Gini impurity for a 70/30 node.|**0.42**. 1 − 0.7² − 0.3² = 0.42.
+          How does a depth limit affect a decision tree?|It limits the number of successive splits. Variance kam ho sakti hai, bias badh sakta hai.
+          Why does a random forest sample features at each split?|To reduce similarity between trees. Less correlated errors average karne se variance kam ho sakti hai.
+          How does gradient boosting train the next tree?|It fits a correction using negative loss gradients. Squared error mein yeh residuals ke proportional hote hain.
+          @Deep Learning
+          #Forward pass
+          A neuron receives x = [2, 3], weights [1, −2] and bias 1. Find its pre-activation.|**−3**. Dot product mein bias add karo, 2 − 6 + 1 = −3.
+          What is ReLU of −3?|**0**. ReLU negative input ko zero karta hai.
+          A dense layer maps 8 inputs to 4 outputs. How many parameters with bias?|**36**. Har output ke liye 8 weights aur 1 bias hai.
+          What is the output shape for 32 examples with 8 features through that layer?|**(32, 4)**. Batch size same hai aur har row ko 4 outputs milte hain.
+          Why add nonlinear activations between dense layers?|A stack of affine layers alone is another affine map. Nonlinearity se curved decision boundaries seekh sakte hain.
+          #Training and gradients
+          What does backpropagation compute?|Gradients of loss with respect to parameters using the chain rule. Optimizer in gradients se weights update karta hai.
+          For L = (w − 3)², what is the derivative at w = 1?|**−4**. Derivative 2(w − 3) hai.
+          Starting at w = 1 with gradient −4 and learning rate 0.1, find the next SGD weight.|**1.4**. Update 1 − 0.1 × (−4) hai.
+          Why can a very large learning rate be harmful?|Steps can overshoot a minimum. Loss oscillate ya diverge kar sakta hai.
+          What does gradient clipping by global norm do?|If the norm exceeds a limit, it rescales the gradient vector. Direction same rakh kar magnitude kam karta hai.
+          #Losses and regularization
+          Which output works for one binary label?|A **single logit** with binary cross-entropy from logits. Probability ke liye sigmoid lagao.
+          What is the natural-log loss if the correct class has probability 0.5?|**−ln(0.5) ≈ 0.693**. Correct class ki probability badhegi toh loss ghatega.
+          Which output works for three mutually exclusive classes?|**Three logits** with categorical cross-entropy from logits. Softmax se probabilities milti hain.
+          How does standard inverted dropout behave at inference?|Dropout is disabled. Training mein retained activations pehle hi scale hoti hain.
+          How can early stopping reduce overfitting?|Monitor a validation metric and restore the best checkpoint after patience expires. Test data se epoch choose mat karo.
+          #CNNs and sequence models
+          What spatial size follows a 3×3 convolution on 32×32 input with stride 1, dilation 1 and no padding?|**30×30**. Har axis par 32 − 3 + 1 positions milti hain.
+          How many parameters are in 16 standard 3×3 filters on RGB input with one bias each?|**448**. 16 × (3 × 3 × 3 + 1).
+          What does 2×2 max pooling with stride 2 do to a 30×30×16 feature map?|**15×15×16**. Har channel mein 2×2 region ka maximum lete hain.
+          Why can a vanilla RNN struggle with long dependencies?|Repeated Jacobian products can shrink or amplify gradients. Distant steps tak training signal kamzor ya unstable ho sakta hai.
+          What does the LSTM forget gate control?|How much of the previous cell state is retained element by element. Gate zero ke paas ho toh purani information ka woh part kam bachta hai.
+          @NLP, Transformers & GenAI
+          #Tokens and attention
+          Why use subword tokens?|They let a model represent many rare words using reusable pieces. Har word ke liye alag vocabulary entry nahi chahiye.
+          What does a token embedding lookup return?|A learned vector for the token ID. Contextual layers baad mein sentence ke hisaab se representation badalti hain.
+          What is the role of a query in attention?|It represents what the current position is looking for. Keys se match karke scores bante hain.
+          What is the difference between keys and values?|Keys participate in scoring. Values woh information hain jiska weighted sum output banta hai.
+          Why does standard self-attention need position information for word order?|Without position signals or order-dependent masks it is permutation equivariant. Token order badalne par outputs bhi usi tarah reorder hote hain.
+          #Attention calculations
+          If q = [1, 2] and k = [2, 3], find their dot product.|**8**. Corresponding entries multiply karke add karo.
+          For a raw score of 8 and key dimension 64, find the scaled score.|**1**. Score ko √64 = 8 se divide karo.
+          What does softmax return for two identical finite scores?|**[0.5, 0.5]**. Dono logits ka exponential equal hai.
+          If weights are 0.25 and 0.75 and scalar values are 4 and 8, find the attention output.|**7**. Weighted sum 0.25 × 4 + 0.75 × 8 hai.
+          How many attention pairs are allowed for four causal positions including self, per head?|**10**. Har row mein allowed positions 1, 2, 3, 4 hain.
+          #Transformer architecture
+          How does a causal mask prevent future-token access?|Disallowed logits are masked before softmax, ideally with negative infinity. Future positions ka weight zero ho jaata hai.
+          Where do Q, K and V come from in encoder-decoder cross-attention?|Queries come from decoder states. Keys aur values encoder output se bante hain.
+          Why use multiple attention heads?|Different learned projections can capture different relationships in parallel. Har head ka fixed linguistic role guaranteed nahi hai.
+          What does a position-wise feed-forward network do?|It applies the same nonlinear transformation independently at each position. Token ke andar features mix hote hain.
+          How does a residual connection help training?|It adds a direct path around a sublayer. Gradient ko identity path bhi milta hai.
+          #Generation and retrieval
+          How is next-token prediction trained?|Predict each next token from its prefix using shifted targets and causal masking. Training mein multiple positions parallel score kar sakte hain.
+          What changes when sampling temperature increases above 1?|Dividing logits by a larger temperature usually flattens the distribution. Lower-ranked tokens ko zyada chance milta hai.
+          What is top-p sampling?|Sample from the smallest descending-probability prefix whose mass reaches p, after renormalizing. Candidate count context par depend karta hai.
+          Why keep a KV cache during decoding?|It reuses earlier keys and values. Purane tokens ki projections dobara calculate karne ki zarurat kam hoti hai.
+          Can retrieval-augmented generation guarantee factual answers?|**No**. Retrieved evidence missing ya irrelevant ho sakta hai. Answer ke claims ko sources se verify karo.
+          @Mini-project
+          #Support ticket classification
+          A team wants to route incoming tickets. What target would you predict?|Predict the correct destination team at ticket creation. Training label ke liye verified final team use kar sakte ho.
+          Which text should you exclude from the input?|Remove later replies, resolution notes and assignment history. Routing ke waqt yeh information available nahi hogi.
+          How would you split tickets for future deployment?|Train on older tickets and evaluate on newer ones. Same thread ke duplicate records ko split ke across mat rakho.
+          What is a useful first model?|Fit TF-IDF on training text and use logistic regression. Is baseline se complex models compare karo.
+          What if the team wants to use an LLM only for difficult tickets?|Tune a confidence threshold on validation data. Held-out tickets par macro F1, LLM call rate, cost aur latency compare karo.
+          #Missing data and fairness
+          How can you test whether an imputation method changes group performance?|Use the same splits, missingness masks and classifier across methods. Sirf imputer change karo.
+          How would you simulate MCAR at a 20% rate on observed entries?|Mask each eligible observed value independently with probability 0.2. Original values evaluation ke liye alag rakho.
+          What is one simple example of a MAR simulation?|Let the chance of masking income depend only on observed age. Missingness observed feature se explain hoti hai.
+          Group A has 80 true positives out of 100 positives and B has 35 out of 50. What is the signed TPR gap A minus B?|**+0.10**, or **10 percentage points**. Rates 0.80 aur 0.70 hain.
+          How would you report results across several random masks?|Show group counts, performance, signed gaps and variability across paired runs. Average ke saath spread bhi dikhao.
+          #Weekly demand forecasting
+          A store predicts next week's sales every Sunday night. What is the target?|Total units sold in the following Monday–Sunday period. Prediction cutoff clearly fix karo.
+          Which sales history is safe to use?|Only sales known by the forecast cutoff. Future week ka actual total feature mein nahi jaana chahiye.
+          What simple baseline would you try?|Predict the last completed week's total. Agar yearly seasonality strong hai toh last year's matching week bhi compare karo.
+          How do you validate across multiple weeks?|Use rolling forecast origins. Har fold mein pehle ke weeks se train karo aur agle week par test karo.
+          Errors are −10, 5, 0 and 5 units. What is MAE?|**5 units**. Absolute errors ka total 20 hai aur 4 forecasts hain.
+          #Churn prediction
+          Define a churn target for a subscription service.|For customers active today, predict cancellation within the next 30 days. Har training row ka full outcome window available hona chahiye.
+          What would be a leakage-prone feature?|The final cancellation reason entered after churn. Prediction ke waqt available features hi rakho.
+          Only 3% of customers churn. What is the always-active baseline accuracy?|**97%**, with zero churn recall. Isliye positive class ke metrics bhi dekho.
+          The team can contact 100 customers. Which ranking metric matches that budget?|**Precision@100**. Top 100 mein kitne actual churners hain, uska fraction measure karo.
+          How would you check whether the outreach itself prevents churn?|Randomly assign eligible customers to outreach and control, then compare churn rates. High risk predict karna aur outreach ka effect naapna alag questions hain.
+          """
+          subjects = []
+          for line in bank.strip().splitlines():
+              if line.startswith("@"):
+                  subjects.append((line[1:], []))
+              elif line.startswith("#"):
+                  subjects[-1][1].append((line[1:], []))
+              else:
+                  question, answer = line.split("|", 1)
+                  subjects[-1][1][-1][1].append((question, answer))
+
+          week = ((today - date(2026, 12, 14)).days // 7) % 4
+          subject, sets = subjects[today.weekday()]
+          theme, questions = sets[week]
+          if len(questions) != 5 or len({q for q, a in questions}) != 5:
+              sys.exit("Each set needs five distinct questions.")
+          entry = f"\n## {today} · {today:%A} · {subject}\n\n**{theme}**\n"
+          for number, (question, answer) in enumerate(questions, 1):
+              entry += (f"\n**Q{number}.** {question}\n\n"
+                        f"<details>\n<summary>Show answer</summary>\n\n"
+                        f"{answer}\n\n</details>\n")
           path.write_text(old + entry, encoding="utf-8")
           PY
           git add -- "$file"
           if git diff --cached --quiet -- "$file"; then exit 0; fi
-          git commit -m "Automated ML practice for $DAY" -- "$file"
+          git commit -m "Automated practice - 5 questions for $DAY" -- "$file"
           git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
